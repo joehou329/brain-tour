@@ -108,6 +108,9 @@
       <form method="dialog"><button>Close</button></form>
     </dialog>
     <script>
+      // An iPhone's silent switch mutes web audio unless the page says it plays media, as a video does.
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+
       // Opened as a file, the page cannot load the brain: say where it runs instead.
       if (!location.protocol.startsWith('http')) {
         const address = 'http://127.0.0.1:5173/tour.html';
@@ -217,35 +220,56 @@
         { name: 'All together', roles: Object.keys(ROLES), build: true, view: 'left', spin: true,
           text: 'See, find, plan, move, feel, hear, keep time. In real playing these overlap and repeat with every note.' },
         { name: 'Ode to Joy', roles: Object.keys(ROLES), song: true, view: 'left', spin: true,
-          text: 'This is the music you have been hearing: Beethoven’s melody, played with both hands. Each note lights the next step, slowed down so you can see it; a real brain runs them all at once.' },
+          text: 'This is the music you have been hearing: Beethoven’s melody in the right hand, flowing chords in the left. Each note lights the next step, slowed down so you can see it; a real brain runs them all at once.' },
       ];
       let tour;
       let STOPS;
       const BUILD_SECONDS = 1.2;
       const ROUTE_SECONDS = 4;
 
-      // Ode to Joy, whole: [MIDI note, beats] for the right hand, chords for the left.
-      const BEAT = 0.52;
-      const PHRASE = [[64, 1], [64, 1], [65, 1], [67, 1], [67, 1], [65, 1], [64, 1], [62, 1], [60, 1], [60, 1], [62, 1], [64, 1]];
-      const CLOSE = [...PHRASE, [62, 1.5], [60, 0.5], [60, 2]];
-      const MIDDLE = [[62, 1], [62, 1], [64, 1], [60, 1], [62, 1], [64, 0.5], [65, 0.5], [64, 1], [60, 1],
-        [62, 1], [64, 0.5], [65, 0.5], [64, 1], [62, 1], [60, 1], [62, 1], [55, 2]];
-      const RIGHT = [...PHRASE, [64, 1.5], [62, 0.5], [62, 2], ...CLOSE, ...MIDDLE, ...CLOSE];
-      const C = [48, 55];
-      const G = [47, 55];
-      const LEFT_CLOSE = [[C, 4], [G, 4], [C, 4], [G, 2], [C, 2]];
-      const LEFT = [[C, 4], [G, 4], [C, 4], [G, 4], ...LEFT_CLOSE,
-        [G, 3], [C, 1], [G, 3], [C, 1], [G, 4], [[50, 54], 2], [[47, 50], 2], ...LEFT_CLOSE];
-      const timed = (part, hand) => {
-        let beat = 0;
-        return part.map(([notes, beats]) => {
-          const note = { notes: [notes].flat(), hand, loudness: hand === 'right' ? 0.5 : 0.25, at: beat * BEAT, length: beats * BEAT };
-          beat += beats;
-          return note;
-        });
-      };
-      const SONG = [...timed(RIGHT, 'right'), ...timed(LEFT, 'left')].sort((a, b) => a.at - b.at);
-      const MELODY = SONG.filter(({ hand }) => hand === 'right');
+      // Ode to Joy, whole and unhurried: [MIDI note, beats] for the melody, over chords broken into quavers.
+      const BEAT = 0.75;
+      const PHRASE = [[76, 1], [76, 1], [77, 1], [79, 1], [79, 1], [77, 1], [76, 1], [74, 1], [72, 1], [72, 1], [74, 1], [76, 1]];
+      const CLOSE = [...PHRASE, [74, 1.5], [72, 0.5], [72, 2]];
+      const MIDDLE = [[74, 1], [74, 1], [76, 1], [72, 1], [74, 1], [76, 0.5], [77, 0.5], [76, 1], [72, 1],
+        [74, 1], [76, 0.5], [77, 0.5], [76, 1], [74, 1], [72, 1], [74, 1], [67, 2]];
+      // The last time through, a softer voice moves a third below the melody.
+      const BELOW = { 79: 76, 77: 74, 76: 72, 74: 71, 72: 69 };
+      const LAST = CLOSE.map(([midi, beats], index) =>
+        index < PHRASE.length + 1 ? [midi, beats, BELOW[midi]] : [midi, beats, beats === 2 ? 67 : undefined]);
+      const RIGHT = [...PHRASE, [76, 1.5], [74, 0.5], [74, 2], ...CLOSE, ...MIDDLE, ...LAST];
+      const C = [48, 55, 60, 64];
+      const C_E = [40, 48, 55, 60];
+      const C_G = [43, 52, 55, 60];
+      const DM = [38, 45, 53, 60];
+      const EM = [40, 47, 55, 59];
+      const E7 = [40, 47, 56, 62];
+      const F = [41, 48, 57, 60];
+      const G = [43, 50, 55, 59];
+      const G_B = [47, 55, 59, 62];
+      const G7 = [43, 50, 53, 59];
+      const AM = [45, 52, 57, 60];
+      // Two beats each.
+      const CHORDS = [
+        C, C_E, G_B, AM, F, G, C_G, G,
+        C, F, EM, AM, DM, G7, G7, C,
+        G, C_E, G_B, AM, G, E7, [45, 52, 42, 57], G7,
+        C, F, EM, AM, DM, G7, G7, [36, 48, 55, 64],
+      ];
+      const SONG = [];
+      let beat = 0;
+      for (const [midi, beats, below] of RIGHT) {
+        const time = { hand: 'right', at: beat * BEAT, length: beats * BEAT };
+        SONG.push({ ...time, notes: [midi], loudness: 0.5, melody: true });
+        if (below) SONG.push({ ...time, notes: [below], loudness: 0.22 });
+        beat += beats;
+      }
+      // The pedal holds each broken chord until the next one.
+      CHORDS.forEach((chord, index) => chord.forEach((midi, i) => {
+        SONG.push({ hand: 'left', notes: [midi], at: (index * 2 + i / 2) * BEAT, length: BEAT / 2, ring: (2 - i / 2) * BEAT, loudness: i ? 0.2 : 0.28 });
+      }));
+      SONG.sort((a, b) => a.at - b.at);
+      const MELODY = SONG.filter(({ melody }) => melody);
       // Notes are handed to the audio clock well early, so slow frames leave no gaps in the music.
       const LOOKAHEAD = 1.5;
 
@@ -326,10 +350,10 @@
       const $ = (id) => document.getElementById(id);
       choose();
 
-      // The keyboard, from B2 to C5.
+      // The keyboard, from C2 to G5.
       const keys = new Map();
       const isBlack = (midi) => [1, 3, 6, 8, 10].includes(midi % 12);
-      const range = Array.from({ length: 26 }, (_, index) => 47 + index);
+      const range = Array.from({ length: 44 }, (_, index) => 36 + index);
       const whites = range.filter((midi) => !isBlack(midi)).length;
       let before = 0;
       for (const midi of range) {
@@ -406,8 +430,8 @@
           heard = audio.currentTime - origin;
           for (; dueAt(queued) < heard + LOOKAHEAD; queued++) {
             if (dueAt(queued) < heard) continue; // too late to sound
-            const { notes, length, loudness } = PIECE[queued % PIECE.length];
-            for (const midi of notes) strike(midi, origin + dueAt(queued), length, loudness);
+            const { notes, length, ring = length, loudness } = PIECE[queued % PIECE.length];
+            for (const midi of notes) strike(midi, origin + dueAt(queued), ring, loudness);
           }
         };
 

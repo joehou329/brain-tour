@@ -1,0 +1,1 @@
+var e=[[65,68,135],[52,95,141],[42,120,142],[33,144,140],[34,168,132],[67,191,113],[122,209,81],[188,223,39],[253,231,37]];function t(e,{encoding:t}){return e===t.unmeasured?null:e/t.levels*t.maximum_mm}export{t as n,e as t};

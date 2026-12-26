@@ -1,0 +1,1 @@
+export{t as featherBorders}from"./border-feather-CfkGpmIR.js";

@@ -1,0 +1,1 @@
+import{t as e}from"./body-map-3iw3twpy.js";import{t}from"./constants-CvwuSlB1.js";import{i as n}from"./network-colors-CC3TlcsS.js";import{n as r,t as i}from"./vertex-codes-BgbnEAjk.js";function a(e,n,a,o){if(n.some(e=>e>t.length))throw Error(`The ${o} body map holds a code no part has.`);i(e,n,a,o,`body map`,r)}var o=()=>n(e);export{a as attachBodyMap,o as bodyMapPalette};

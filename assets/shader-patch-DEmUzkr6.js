@@ -1,0 +1,1 @@
+function e(e,t,n){let r=e.onBeforeCompile,i=e.customProgramCacheKey();e.onBeforeCompile=(t,i)=>{r.call(e,t,i),n(t)},e.customProgramCacheKey=()=>`${i}-${t}`}function t(e){let t=e.clone();return e.defines&&(t.defines={...e.defines}),t.onBeforeCompile=e.onBeforeCompile,t.customProgramCacheKey=e.customProgramCacheKey,t}export{t as n,e as t};

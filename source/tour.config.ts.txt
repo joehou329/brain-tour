@@ -1,0 +1,41 @@
+import { resolve } from 'node:path';
+import { mergeConfig, type Plugin } from 'vite';
+import site from './vite.config.ts';
+
+// Builds tour.html alone, to be served from any folder: `npx vite build --config tour.config.ts --outDir <folder>`
+
+// The viewer asks for its files from the root of the site; here they lie beside the page.
+const beside: Plugin = {
+  name: 'files-beside-the-page',
+  transformIndexHtml: {
+    order: 'post',
+    handler: () => [
+      {
+        tag: 'script',
+        injectTo: 'head-prepend',
+        children: `{
+  const load = fetch;
+  window.fetch = (url, options) => {
+    const { pathname } = new URL(url, document.baseURI);
+    return load(/^\\/(models|diffusion|public)\\//.test(pathname) ? new URL('.' + pathname, document.baseURI) : url, options);
+  };
+}`,
+      },
+    ],
+  },
+};
+
+const config = mergeConfig(site, {
+  base: './',
+  build: { rolldownOptions: { input: resolve(import.meta.dirname, 'tour.html') } },
+});
+config.plugins = config.plugins
+  .flat()
+  // The policy is for the site's own address; brainchop reads scans, which the tours never open.
+  .filter(({ name }: Plugin) => !['content-security-policy', 'brainchop-glue'].includes(name))
+  // The head start on downloads is written for the site's root.
+  .map((plugin: Plugin) =>
+    plugin.name === 'published-files' ? { ...plugin, transformIndexHtml: undefined } : plugin,
+  );
+config.plugins.push(beside);
+export default config;

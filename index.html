@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script>{
+  const load = fetch;
+  window.fetch = (url, options) => {
+    const { pathname } = new URL(url, document.baseURI);
+    return load(/^\/(models|diffusion|public)\//.test(pathname) ? new URL('.' + pathname, document.baseURI) : url, options);
+  };
+}</script>
+
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Brain and piano tour</title>
+    <meta name="claude:search" content="An interactive 3D human brain with two guided tours: the brain from front to back, and what the brain does while playing the piano, with real piano sound. Pause to name a region, tap it for details. Educational, not medical advice." />
+    <style>html,body{color:#fff;background:#000;height:100%;margin:0;font-family:-apple-system,sans-serif;overflow:hidden}#stage{position:fixed;inset:0}#stage canvas{width:100%;height:100%;display:block}#card{background:#14181cf2;border-top:1px solid #333;padding:20px 24px;position:fixed;bottom:0;left:0;right:0}#card>*{max-width:760px;margin-inline:auto}#where{color:#7fd6c8;font-size:15px}h1{margin-block:4px 6px;font-size:26px}#scroll{--lightningcss-light: ;--lightningcss-dark:initial;color-scheme:dark;max-height:24vh;margin-bottom:12px;overflow-y:auto}#text{min-height:3em;margin:0;font-size:17px;line-height:1.5}#more{font-size:16px;line-height:1.5}#more h2{color:#7fd6c8;margin-block:10px 2px;font-size:15px}#more p{margin:0}#more a{color:#9cc9ff;margin-right:12px}#tours a{color:#9cc9ff;margin-right:16px;font-size:15px}#tours a[aria-current]{color:#fff;font-weight:600;text-decoration:none}#hint{color:#aab4bd;margin-bottom:10px;font-size:14px}#hint a{color:inherit}#bar{background:#333;border-radius:2px;height:4px;margin-bottom:12px}#fill{background:#7fd6c8;border-radius:2px;width:0;height:100%}#keys{height:76px;margin-bottom:12px;display:flex;position:relative}#keys[hidden]{display:none}#keys i{background:#f4f4f2;border:1px solid #333;border-radius:0 0 4px 4px;flex:1}#keys b{background:#15181b;border-radius:0 0 3px 3px;height:60%;position:absolute;top:0}#keys .right{background:#ef4444}#keys .left{background:#38bdf8}#field{background:#f4f4f2;border-radius:4px;width:320px;height:120px;margin-bottom:12px;display:block}#field[hidden]{display:none}#marks b{text-align:center;color:#000;pointer-events:none;border-radius:50%;width:24px;font:700 14px/24px system-ui,sans-serif;position:fixed;translate:-50% -50%}#tip{color:#111;white-space:nowrap;pointer-events:none;background:#fff;border-radius:6px;padding:6px 10px;font-size:15px;position:fixed;translate:-50% calc(-100% - 14px)}#tip[hidden]{display:none}#controls{gap:10px;display:flex}button{font:inherit;color:#fff;cursor:pointer;background:#2a3138;border:1px solid #48525c;border-radius:8px;flex:1;padding:10px;font-size:17px}button:hover{background:#3a434c}#hint button{color:inherit;font-size:inherit;background:0 0;border:0;flex:none;padding:0;text-decoration:underline}#credits{color:#fff;background:#14181c;border:1px solid #48525c;border-radius:8px;max-width:640px;max-height:80vh;font-size:15px;line-height:1.5;overflow-y:auto}#credits::backdrop{background:#000a}#credits a{color:#9cc9ff}.touch{display:none}@media (pointer:coarse){.touch{display:inline}.mouse{display:none}}@media (max-width:600px){#card{padding:12px 14px}#tours a{padding-block:6px;display:inline-block}h1{margin-block:2px 4px;font-size:21px}#scroll{max-height:20vh;margin-bottom:8px}#text{font-size:16px;line-height:1.4}#hint{margin-bottom:8px;font-size:13px}#keys{height:60px;margin-bottom:8px}#field{width:240px;height:90px;margin-bottom:8px}#bar{margin-bottom:8px}#controls{flex-wrap:wrap;gap:8px}#controls button{flex:1 0 28%;min-height:44px;padding:6px;font-size:15px}}</style>
+    <script type="module" crossorigin src="./assets/tour-CgcfaRuh.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/three-RC1FsVxE.js">
+    <link rel="modulepreload" crossorigin href="./assets/geometry-jobs-De-5Li20.js">
+    <link rel="modulepreload" crossorigin href="./assets/format-GfZw_7fT.js">
+    <link rel="modulepreload" crossorigin href="./assets/display-DvVnmA4j.js">
+    <link rel="modulepreload" crossorigin href="./assets/explode-Blo94ixm.js">
+    <link rel="modulepreload" crossorigin href="./assets/constants-CvwuSlB1.js">
+    <link rel="modulepreload" crossorigin href="./assets/visual-field-WDbvNO8D.js">
+    <link rel="modulepreload" crossorigin href="./assets/map-file-error-19VzCcxm.js">
+    <link rel="modulepreload" crossorigin href="./assets/body-map-3iw3twpy.js">
+    <link rel="modulepreload" crossorigin href="./assets/bvh-CWr_-nsj.js">
+    <link rel="modulepreload" crossorigin href="./assets/sampling-wcQK4qAZ.js">
+    <link rel="modulepreload" crossorigin href="./assets/shader-patch-DEmUzkr6.js">
+    <link rel="modulepreload" crossorigin href="./assets/thickness-ramp-MIeNCA4U.js">
+    <link rel="modulepreload" crossorigin href="./assets/network-colors-CC3TlcsS.js">
+    <link rel="modulepreload" crossorigin href="./assets/border-material-DJt1OpJ-.js">
+    <link rel="modulepreload" crossorigin href="./assets/vertex-box-iQwowzH1.js">
+    <link rel="stylesheet" crossorigin href="./assets/tour-DOrkqvQo.css">
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div id="marks"></div>
+    <div id="tip" hidden></div>
+    <div id="card">
+      <div id="tours"><a href="#brain">Brain tour</a><a href="#piano">Playing the piano</a></div>
+      <div id="where">Getting ready</div>
+      <h1 id="name">Loading the brain…</h1>
+      <div id="scroll">
+        <p id="text">The first load takes a few seconds.</p>
+        <div id="more" hidden></div>
+      </div>
+      <div id="hint"><span class="mouse">Drag to rotate, scroll to zoom. While paused, point at a region to see its name; click it for details.</span><span class="touch">Drag to rotate, pinch to zoom. Tap a region for details.</span>
+        <button id="about">Credits</button></div>
+      <div id="keys" hidden></div>
+      <svg id="field" viewBox="-8 -3 16 6" role="img" aria-label="Notes in the visual field, around the point you look at" hidden></svg>
+      <div id="bar"><div id="fill"></div></div>
+      <div id="controls">
+        <button id="prev">Previous</button>
+        <button id="play">Pause</button>
+        <button id="next">Next</button>
+        <button id="ode" hidden>♪ Piano keys</button>
+        <button id="music" aria-pressed="true">Music: on</button>
+      </div>
+    </div>
+    <dialog id="credits">
+      <p>A non-commercial learning page, not medical advice. It is a modified version of
+        <a href="https://github.com/JoshuaDuq/planumatlas" target="_blank" rel="noopener">Planum</a> by Joshua Duquette
+        (GNU AGPL 3.0 or later); the tours were added in December 2026.<span id="source"></span></p>
+      <p>Piano: <a href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noopener">Salamander Grand Piano</a>
+        by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.</p>
+      <p>Brain: one volunteer from the MGH CDMD dataset (CC0), processed with FreeSurfer, whose licence also covers the atlas and
+        the arousal nuclei. Visual field: Benson template, neuropythy (AGPL 3.0). Networks: CAB-NP (non-commercial).
+        Receptors and stimulation: CC BY-NC-SA 4.0. Spinal cord: PAM50 (MIT). Studies: Neurosynth (ODbL).
+        The <a href="https://planumatlas.com/docs/reference/references.html" target="_blank" rel="noopener">full references and licences</a>
+        name every source, with the hand area’s and the other maps’.</p>
+      <p>Data were provided in part by the Human Connectome Project, WU-Minn Consortium (Principal Investigators: David Van Essen and
+        Kamil Ugurbil; 1U54MH091657) funded by the 16 NIH Institutes and Centers that support the NIH Blueprint for Neuroscience
+        Research; and by the McDonnell Center for Systems Neuroscience at Washington University.</p>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
+    <script>
+      // Opened as a file, the page cannot load the brain: say where it runs instead.
+      if (!location.protocol.startsWith('http')) {
+        const address = 'http://127.0.0.1:5173/tour.html';
+        document.getElementById('where').textContent = 'This is the file, not the running page';
+        document.getElementById('name').textContent = 'Open the tour at this address';
+        document.getElementById('text').innerHTML = `<a href="${address}">${address}</a>`;
+      }
+    </script>
+  </body>
+</html>

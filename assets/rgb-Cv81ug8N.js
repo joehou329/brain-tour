@@ -1,0 +1,1 @@
+function e(e){return[Math.round(e(0)),Math.round(e(1)),Math.round(e(2))]}export{e as t};

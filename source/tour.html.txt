@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Brain and piano tour</title>
+    <meta name="claude:search" content="An interactive 3D human brain with two guided tours: the brain from front to back, and what the brain does while playing the piano, with real piano sound. Pause to name a region, tap it for details. Educational, not medical advice." />
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden;
+        font-family: -apple-system, sans-serif; }
+      #stage { position: fixed; inset: 0; }
+      #stage canvas { display: block; width: 100%; height: 100%; }
+      #card { position: fixed; left: 0; right: 0; bottom: 0; padding: 20px 24px;
+        background: #14181cf2; border-top: 1px solid #333; }
+      #card > * { max-width: 760px; margin-inline: auto; }
+      #where { color: #7fd6c8; font-size: 15px; }
+      h1 { font-size: 26px; margin-block: 4px 6px; }
+      #scroll { max-height: 24vh; overflow-y: auto; margin-bottom: 12px; color-scheme: dark; }
+      #text { font-size: 17px; line-height: 1.5; min-height: 3em; margin: 0; }
+      #more { font-size: 16px; line-height: 1.5; }
+      #more h2 { font-size: 15px; color: #7fd6c8; margin-block: 10px 2px; }
+      #more p { margin: 0; }
+      #more a { color: #9cc9ff; margin-right: 12px; }
+      #tours a { color: #9cc9ff; font-size: 15px; margin-right: 16px; }
+      #tours a[aria-current] { color: #fff; text-decoration: none; font-weight: 600; }
+      #hint { font-size: 14px; color: #aab4bd; margin-bottom: 10px; }
+      #hint a { color: inherit; }
+      #bar { height: 4px; background: #333; border-radius: 2px; margin-bottom: 12px; }
+      #fill { height: 100%; width: 0; background: #7fd6c8; border-radius: 2px; }
+      #keys { position: relative; display: flex; height: 76px; margin-bottom: 12px; }
+      #keys[hidden] { display: none; }
+      #keys i { flex: 1; background: #f4f4f2; border: 1px solid #333; border-radius: 0 0 4px 4px; }
+      #keys b { position: absolute; top: 0; height: 60%; background: #15181b; border-radius: 0 0 3px 3px; }
+      #keys .right { background: #ef4444; }
+      #keys .left { background: #38bdf8; }
+      #field { display: block; width: 320px; height: 120px; margin-bottom: 12px; background: #f4f4f2; border-radius: 4px; }
+      #field[hidden] { display: none; }
+      #marks b { position: fixed; translate: -50% -50%; width: 24px; line-height: 24px; border-radius: 50%; text-align: center;
+        font: 700 14px/24px system-ui, sans-serif; color: #000; pointer-events: none; }
+      #tip { position: fixed; translate: -50% calc(-100% - 14px); padding: 6px 10px; border-radius: 6px; background: #fff; color: #111;
+        font-size: 15px; white-space: nowrap; pointer-events: none; }
+      #tip[hidden] { display: none; }
+      #controls { display: flex; gap: 10px; }
+      button { flex: 1; font: inherit; font-size: 17px; padding: 10px; color: #fff;
+        background: #2a3138; border: 1px solid #48525c; border-radius: 8px; cursor: pointer; }
+      button:hover { background: #3a434c; }
+      #hint button { flex: none; padding: 0; border: 0; background: none; color: inherit; font-size: inherit; text-decoration: underline; }
+      #credits { max-width: 640px; max-height: 80vh; overflow-y: auto; background: #14181c; color: #fff; border: 1px solid #48525c;
+        border-radius: 8px; line-height: 1.5; font-size: 15px; }
+      #credits::backdrop { background: #000a; }
+      #credits a { color: #9cc9ff; }
+      .touch { display: none; }
+      @media (pointer: coarse) { .touch { display: inline; } .mouse { display: none; } }
+      @media (max-width: 600px) {
+        #card { padding: 12px 14px; }
+        #tours a { display: inline-block; padding-block: 6px; }
+        h1 { font-size: 21px; margin-block: 2px 4px; }
+        #scroll { max-height: 20vh; margin-bottom: 8px; }
+        #text { font-size: 16px; line-height: 1.4; }
+        #hint { font-size: 13px; margin-bottom: 8px; }
+        #keys { height: 60px; margin-bottom: 8px; }
+        #field { width: 240px; height: 90px; margin-bottom: 8px; }
+        #bar { margin-bottom: 8px; }
+        #controls { flex-wrap: wrap; gap: 8px; }
+        #controls button { flex: 1 0 28%; font-size: 15px; min-height: 44px; padding: 6px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div id="marks"></div>
+    <div id="tip" hidden></div>
+    <div id="card">
+      <div id="tours"><a href="#brain">Brain tour</a><a href="#piano">Playing the piano</a></div>
+      <div id="where">Getting ready</div>
+      <h1 id="name">Loading the brain…</h1>
+      <div id="scroll">
+        <p id="text">The first load takes a few seconds.</p>
+        <div id="more" hidden></div>
+      </div>
+      <div id="hint"><span class="mouse">Drag to rotate, scroll to zoom. While paused, point at a region to see its name; click it for details.</span><span class="touch">Drag to rotate, pinch to zoom. Tap a region for details.</span>
+        <button id="about">Credits</button></div>
+      <div id="keys" hidden></div>
+      <svg id="field" viewBox="-8 -3 16 6" role="img" aria-label="Notes in the visual field, around the point you look at" hidden></svg>
+      <div id="bar"><div id="fill"></div></div>
+      <div id="controls">
+        <button id="prev">Previous</button>
+        <button id="play">Pause</button>
+        <button id="next">Next</button>
+        <button id="ode" hidden>♪ Piano keys</button>
+        <button id="music" aria-pressed="true">Music: on</button>
+      </div>
+    </div>
+    <dialog id="credits">
+      <p>A non-commercial learning page, not medical advice. It is a modified version of
+        <a href="https://github.com/JoshuaDuq/planumatlas" target="_blank" rel="noopener">Planum</a> by Joshua Duquette
+        (GNU AGPL 3.0 or later); the tours were added in December 2026.<span id="source"></span></p>
+      <p>Piano: <a href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noopener">Salamander Grand Piano</a>
+        by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.</p>
+      <p>Brain: one volunteer from the MGH CDMD dataset (CC0), processed with FreeSurfer, whose licence also covers the atlas and
+        the arousal nuclei. Visual field: Benson template, neuropythy (AGPL 3.0). Networks: CAB-NP (non-commercial).
+        Receptors and stimulation: CC BY-NC-SA 4.0. Spinal cord: PAM50 (MIT). Studies: Neurosynth (ODbL).
+        The <a href="https://planumatlas.com/docs/reference/references.html" target="_blank" rel="noopener">full references and licences</a>
+        name every source, with the hand area’s and the other maps’.</p>
+      <p>Data were provided in part by the Human Connectome Project, WU-Minn Consortium (Principal Investigators: David Van Essen and
+        Kamil Ugurbil; 1U54MH091657) funded by the 16 NIH Institutes and Centers that support the NIH Blueprint for Neuroscience
+        Research; and by the McDonnell Center for Systems Neuroscience at Washington University.</p>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
+    <script>
+      // Opened as a file, the page cannot load the brain: say where it runs instead.
+      if (!location.protocol.startsWith('http')) {
+        const address = 'http://127.0.0.1:5173/tour.html';
+        document.getElementById('where').textContent = 'This is the file, not the running page';
+        document.getElementById('name').textContent = 'Open the tour at this address';
+        document.getElementById('text').innerHTML = `<a href="${address}">${address}</a>`;
+      }
+    </script>
+    <script type="module">
+      import './src/styles/tokens.css';
+      import { createEngine } from './src/lib/engine/index.ts';
+      import { releaseUnseen } from './src/lib/core/assets/asset-cache.ts';
+      import { labelOf } from './src/lib/core/catalog/labels.ts';
+      import { domainName, functionsAt, scoredRegion } from './src/lib/core/catalog/neuropsych-domains.ts';
+      import definitionOf, { fullText } from './src/lib/core/catalog/region-definitions.ts';
+      import { loadClinicalCatalog } from './src/lib/core/clinical/load.ts';
+
+      // id: region; view: side seen; deep: hidden inside; spin: one full turn; apart: pull the brain apart;
+      // slice: a cut sweeps from front to back; route: numbered steps light up in order
+      const BRAIN = [
+        { name: 'The whole brain', view: 'left', spin: true,
+          text: 'One full turn to get your bearings. Each colour marks a region; a real brain is not coloured.' },
+        { name: 'Middle frontal gyrus (frontal lobe)', id: 'destrieux:left:15', view: 'left',
+          text: 'Behind the forehead. Helps you plan, concentrate and hold information in mind.' },
+        { name: 'Back of the inferior frontal gyrus (frontal lobe)', id: 'destrieux:left:12', view: 'left',
+          text: 'Helps organise language and speech. Part of what is often called Broca’s area.' },
+        { name: 'Precentral gyrus (back of the frontal lobe)', id: 'destrieux:left:29', view: 'left',
+          text: 'Controls movement. This one, on the left, mainly moves the right side of the body.' },
+        { name: 'Postcentral gyrus (front of the parietal lobe)', id: 'destrieux:left:28', view: 'left',
+          text: 'Receives touch and other body sensations. The strip in front moves; this one feels.' },
+        { name: 'Superior temporal gyrus (temporal lobe)', id: 'destrieux:left:34', view: 'left',
+          text: 'On the side of the brain, near the ear. Processes sound and helps you understand speech.' },
+        { name: 'Angular gyrus (back of the parietal lobe)', id: 'destrieux:left:25', view: 'left',
+          text: 'Takes part in reading, arithmetic and understanding word meanings.' },
+        { name: 'Occipital pole (occipital lobe)', id: 'destrieux:left:43', view: 'posterior',
+          text: 'Now the back of the head. This area processes what your eyes see.' },
+        { name: 'Slice through the brain', view: 'anterior', slice: true,
+          text: 'A cut moves from the forehead to the back of the head. The thin outer rim is the cortex. The white inside is the wiring that connects regions, with more structures deep in the middle.' },
+        { name: 'Follow a signal: from eye to vision', roles: ['chiasm', 'tract', 'relay', 'vision'], build: true, route: true, view: 'left',
+          text: 'What you see on your right travels to the left side of the brain. Watch the numbers.' },
+        { name: 'Part of the cerebellum', id: 'learning:crus-i-left', view: 'posterior', deep: true,
+          text: 'Low at the back. The cerebellum handles balance and coordination; this part also contributes to thinking.' },
+        { name: 'Pons (middle of the brainstem)', id: 'learning:left:pons', view: 'left', deep: true,
+          text: 'Links the brain with the cerebellum, and takes part in breathing and sleep.' },
+        { name: 'Hippocampus', id: 'learning:left:hippocampus', view: 'left', deep: true,
+          text: 'Tucked inside the temporal lobe. Helps you form new memories.' },
+        { name: 'The brain, pulled apart', view: 'left', spin: true, apart: true,
+          text: 'Finally, the pieces move apart to show how they fit together. The tour then starts again.' },
+      ];
+
+      // What playing asks of the brain, in order; each role keeps its colour through the tour.
+      const both = (...ids) => ids.flatMap((id) => [`destrieux:left:${id}`, `destrieux:right:${id}`]);
+      const ROLES = {
+        chiasm: { color: [250, 204, 21], ids: ['learning:midline:optic-chiasm'],
+          text: '1. Optic chiasm: signals from both eyes meet here, and some cross to the other side.' },
+        tract: { color: [251, 146, 60], ids: ['learning:left:optic-tract'],
+          text: '2. Left optic tract: carries what both eyes see on the right.' },
+        relay: { color: [244, 114, 182], ids: ['learning:left:lateral-geniculate'],
+          text: '3. Lateral geniculate nucleus: a relay station in the thalamus.' },
+        vision: { color: [56, 189, 248], ids: ['destrieux:left:45'],
+          text: '4. Calcarine sulcus: the primary visual cortex lies along it. The signal has reached the back of the brain.' },
+        see: { color: [250, 204, 21], ids: both(43, 45, 11) },
+        find: { color: [251, 146, 60], ids: both(57, 27) },
+        plan: { color: [217, 70, 239], ids: both(16, 69, 70) },
+        move: { color: [239, 68, 68], ids: both(29) },
+        feel: { color: [74, 222, 128], ids: both(28) },
+        hear: { color: [56, 189, 248], ids: both(33, 34, 36) },
+        time: {
+          color: [167, 139, 250],
+          ids: ['left', 'right'].flatMap((side) => [
+            `learning:${side}:putamen`, `learning:lobule-v-${side}`, `learning:lobule-vi-${side}`,
+          ]),
+        },
+      };
+
+      // Ode to Joy's opening on a staff, in degrees from the point looked at: [across, up]
+      const NOTES = [-2, -2, -1.5, -1, -1, -1.5, -2, -2.5].map((up, index) => [index * 2 - 7, up]);
+      const NOTE_SECONDS = 1.5;
+
+      // hand: the body map's hand area, in the colour the atlas gives it
+      const HAND = [213, 81, 129];
+
+      // roles: parts lit; tract: nerve fibres drawn; clear: see-through cortex; build: roles light up one by one
+      const PIANO = [
+        { name: 'What happens when you play the piano?', view: 'left', spin: true,
+          text: 'Eyes, hands, ears and timing all work together. Let’s follow one note through the brain.' },
+        { name: 'See the notes', field: true, view: 'right',
+          text: 'Imagine looking at the cross. Notes to its left light the right side of the brain, and notes to its right the left side. The brain is opened like a book. This is predicted from other people’s scans, not measured in this brain.' },
+        { name: 'Find the keys', roles: ['find'], view: 'superior',
+          text: 'The upper parietal lobe turns what you see into where your hands should go.' },
+        { name: 'Plan the movement', roles: ['plan'], view: 'superior',
+          text: 'Areas just in front of the movement strip, at the back of the lit part, prepare the order of the finger movements.' },
+        { name: 'Move the fingers', hand: true, roles: [], view: 'left',
+          text: 'This patch responds most to hand movement, averaged over 486 adults, not measured in this brain. Its front part, in the precentral gyrus, sends the command; the left side mainly moves the right hand.' },
+        { name: 'The signal travels down', roles: ['move'], tract: 'cst-left', clear: true, view: 'left',
+          text: 'These nerve fibres, the corticospinal tract, carry the command down toward the spinal cord, which passes it on to the hand.' },
+        { name: 'Feel the keys', roles: ['feel'], view: 'left',
+          text: 'The postcentral gyrus receives touch from the fingertips and the position of the hand.' },
+        { name: 'Hear the sound', roles: ['hear'], view: 'left',
+          text: 'The upper temporal lobe processes pitch and melody, so you notice a wrong note.' },
+        { name: 'Sound meets movement', roles: ['hear', 'plan'], tract: 'af-left', clear: true, view: 'left',
+          text: 'The arcuate fasciculus links temporal and frontal areas. It may help you adjust what you play to what you hear.' },
+        { name: 'Two hands together', roles: ['move'], tract: 'callosum-4', clear: true, view: 'anterior',
+          text: 'Fibres in the corpus callosum join the left and right movement areas, helping the two hands work together.' },
+        { name: 'Keep the rhythm', roles: ['time'], clear: true, view: 'left',
+          text: 'Deep in the brain, the putamen, with the cerebellum at the back, helps with timing and smooth movement.' },
+        { name: 'All together', roles: Object.keys(ROLES), build: true, view: 'left', spin: true,
+          text: 'See, find, plan, move, feel, hear, keep time. In real playing these overlap and repeat with every note.' },
+        { name: 'Ode to Joy', roles: Object.keys(ROLES), song: true, view: 'left', spin: true,
+          text: 'This is the music you have been hearing: Beethoven’s melody, played with both hands. Each note lights the next step, slowed down so you can see it; a real brain runs them all at once.' },
+      ];
+      let tour;
+      let STOPS;
+      const BUILD_SECONDS = 1.2;
+      const ROUTE_SECONDS = 4;
+
+      // Ode to Joy, whole: [MIDI note, beats] for the right hand, chords for the left.
+      const BEAT = 0.52;
+      const PHRASE = [[64, 1], [64, 1], [65, 1], [67, 1], [67, 1], [65, 1], [64, 1], [62, 1], [60, 1], [60, 1], [62, 1], [64, 1]];
+      const CLOSE = [...PHRASE, [62, 1.5], [60, 0.5], [60, 2]];
+      const MIDDLE = [[62, 1], [62, 1], [64, 1], [60, 1], [62, 1], [64, 0.5], [65, 0.5], [64, 1], [60, 1],
+        [62, 1], [64, 0.5], [65, 0.5], [64, 1], [62, 1], [60, 1], [62, 1], [55, 2]];
+      const RIGHT = [...PHRASE, [64, 1.5], [62, 0.5], [62, 2], ...CLOSE, ...MIDDLE, ...CLOSE];
+      const C = [48, 55];
+      const G = [47, 55];
+      const LEFT_CLOSE = [[C, 4], [G, 4], [C, 4], [G, 2], [C, 2]];
+      const LEFT = [[C, 4], [G, 4], [C, 4], [G, 4], ...LEFT_CLOSE,
+        [G, 3], [C, 1], [G, 3], [C, 1], [G, 4], [[50, 54], 2], [[47, 50], 2], ...LEFT_CLOSE];
+      const timed = (part, hand) => {
+        let beat = 0;
+        return part.map(([notes, beats]) => {
+          const note = { notes: [notes].flat(), hand, loudness: hand === 'right' ? 0.5 : 0.25, at: beat * BEAT, length: beats * BEAT };
+          beat += beats;
+          return note;
+        });
+      };
+      const SONG = [...timed(RIGHT, 'right'), ...timed(LEFT, 'left')].sort((a, b) => a.at - b.at);
+      const MELODY = SONG.filter(({ hand }) => hand === 'right');
+      // Notes are handed to the audio clock well early, so slow frames leave no gaps in the music.
+      const LOOKAHEAD = 1.5;
+
+      const audio = new AudioContext();
+      const speaker = new DynamicsCompressorNode(audio);
+      speaker.connect(audio.destination);
+      const volume = new GainNode(audio, { gain: 1 });
+      volume.connect(speaker);
+      let output;
+      // Drops the notes already handed over, when the reader turns the music off.
+      const hush = () => {
+        output?.disconnect();
+        output = new GainNode(audio);
+        output.connect(volume);
+      };
+      hush();
+      // A grand piano recorded every three semitones from C2; the notes between play the nearest at another speed.
+      const RECORDED = ['C2', 'Ds2', 'Fs2', 'A2', 'C3', 'Ds3', 'Fs3', 'A3', 'C4', 'Ds4', 'Fs4', 'A4', 'C5', 'Ds5', 'Fs5', 'A5'];
+      const recordings = RECORDED.map(() => null); // a note is silent until its recording arrives
+      RECORDED.forEach(async (name, index) => {
+        const file = await fetch(`/public/piano/${name}.mp3`);
+        if (!file.ok) throw new Error(`The piano note ${name} did not load.`);
+        recordings[index] = await audio.decodeAudioData(await file.arrayBuffer());
+      });
+      const strike = (midi, when, length, loudness) => {
+        const index = Math.min(RECORDED.length - 1, Math.round((midi - 36) / 3));
+        const gain = new GainNode(audio, { gain: loudness });
+        gain.gain.setTargetAtTime(0, when + length, 0.15); // the damper falls
+        const note = new AudioBufferSourceNode(audio, {
+          buffer: recordings[index],
+          playbackRate: 2 ** ((midi - 36 - index * 3) / 12),
+        });
+        note.connect(gain).connect(output);
+        note.start(when);
+        note.stop(when + length + 1);
+      };
+
+      // Behind the brain tour: Bach's Prelude in C, BWV 846. A bar is five notes, lowest first, broken as
+      // 1 2 3 4 5 3 4 5 and played twice; the last three bars are written out.
+      const BARS = [
+        [60, 64, 67, 72, 76], [60, 62, 69, 74, 77], [59, 62, 67, 74, 77], [60, 64, 67, 72, 76],
+        [60, 64, 69, 76, 81], [60, 62, 66, 69, 74], [59, 62, 67, 74, 79], [59, 60, 64, 67, 72],
+        [57, 60, 64, 67, 72], [50, 57, 62, 66, 72], [55, 59, 62, 67, 71], [55, 58, 64, 67, 73],
+        [53, 57, 62, 69, 74], [53, 56, 62, 65, 71], [52, 55, 60, 67, 72], [52, 53, 57, 60, 65],
+        [50, 53, 57, 60, 65], [43, 50, 55, 59, 65], [48, 52, 55, 60, 64], [48, 55, 58, 60, 64],
+        [41, 53, 57, 60, 64], [42, 48, 57, 60, 63], [44, 53, 59, 60, 62], [43, 53, 55, 59, 62],
+        [43, 52, 55, 60, 64], [43, 50, 55, 60, 65], [43, 50, 55, 59, 65], [43, 51, 57, 60, 66],
+        [43, 52, 55, 60, 67], [43, 50, 55, 60, 65], [43, 50, 55, 59, 65], [36, 48, 55, 58, 64],
+      ];
+      const STEP = 0.23; // a sixteenth
+      const PRELUDE = [
+        ...BARS.flatMap((bar) => [0, 1, 2, 3, 4, 2, 3, 4, 0, 1, 2, 3, 4, 2, 3, 4].map((i) => bar[i])),
+        36, 48, 53, 57, 60, 65, 60, 57, 60, 57, 53, 57, 53, 50, 53, 50,
+        36, 47, 67, 71, 74, 77, 74, 71, 74, 71, 67, 71, 62, 65, 64, 62,
+      ].map((midi, index) => ({ notes: [midi], loudness: 0.45, at: index * STEP, length: STEP * (16 - (index % 16)) }));
+      PRELUDE.push({ notes: [36, 48, 64, 67, 72], loudness: 0.45, at: PRELUDE.length * STEP, length: 16 * STEP });
+
+      // Each tour has one piece, which repeats from the first stop to the last.
+      let PIECE;
+      let PIECE_SECONDS;
+      const choose = () => {
+        const asked = location.hash.slice(1) || new URLSearchParams(location.search).get('tour');
+        tour = asked === 'piano' ? 'piano' : 'brain';
+        STOPS = tour === 'piano' ? PIANO : BRAIN;
+        PIECE = tour === 'piano' ? SONG : PRELUDE;
+        PIECE_SECONDS = Math.max(...PIECE.map(({ at, length }) => at + length)) + 0.5;
+        $('ode').hidden = tour !== 'piano';
+        for (const link of document.querySelectorAll('#tours a')) {
+          link.toggleAttribute('aria-current', link.hash === `#${tour}`);
+        }
+      };
+
+      const SECONDS = 9;
+      const SPIN_SECONDS = 14;
+      const SLICE_SECONDS = 16;
+      const SETTLE = 1.5; // the camera arrives before it starts to turn
+
+      const $ = (id) => document.getElementById(id);
+      choose();
+
+      // The keyboard, from B2 to C5.
+      const keys = new Map();
+      const isBlack = (midi) => [1, 3, 6, 8, 10].includes(midi % 12);
+      const range = Array.from({ length: 26 }, (_, index) => 47 + index);
+      const whites = range.filter((midi) => !isBlack(midi)).length;
+      let before = 0;
+      for (const midi of range) {
+        const key = document.createElement(isBlack(midi) ? 'b' : 'i');
+        if (isBlack(midi)) {
+          key.style.width = `${60 / whites}%`;
+          key.style.left = `${((before - 0.3) / whites) * 100}%`;
+        } else before++;
+        keys.set(midi, key);
+        $('keys').append(key);
+      }
+      const press = (now) => {
+        for (const key of keys.values()) key.className = '';
+        for (const { notes, hand, at, length } of SONG) {
+          // Released a little early, so a repeated note is seen to be struck again.
+          if (now >= at && now < at + length - 0.08) for (const midi of notes) keys.get(midi).className = hand;
+        }
+      };
+      $('field').innerHTML = [-2, -1, 0, 1, 2].map((y) => `<path d="M-8 ${y}H8" stroke="#888" stroke-width=".05"/>`).join('')
+        + '<path d="M-.4 0H.4M0-.4V.4" stroke="#dc2626" stroke-width=".14"/>'
+        + NOTES.map(([x, y]) => `<g><ellipse cx="${x}" cy="${-y}" rx=".6" ry=".44"/><path d="M${x + 0.54} ${-y}v-3" stroke="currentColor" stroke-width=".12"/></g>`).join('');
+      const notes = [...$('field').querySelectorAll('g')];
+      releaseUnseen(); // no service worker here: keep no second copy of the downloads
+      $('about').onclick = () => $('credits').showModal();
+      if (import.meta.env.PROD) {
+        $('source').innerHTML = ' <a href="source/tour.html.txt" target="_blank" rel="noopener">Source of this version</a>.';
+      }
+      let at = 0;
+      let elapsed = 0;
+      let playing = true;
+      let musicOn = true;
+      let exploring = false; // a clicked region is shown in place of the stop
+      let last = performance.now();
+
+      try {
+        const engine = await createEngine({
+          host: $('stage'),
+          manifestUrl: new URL('/models/cdmd/manifest.json', location.href).href,
+          atlas: 'destrieux',
+          theme: 'light',
+        });
+        const { model, camera } = engine;
+        const clinical = await loadClinicalCatalog(model.manifest, model.domains.units);
+        camera.setFramingSource(() => ({
+          inset: { bottom: $('card').offsetHeight },
+          scale: { horizontal: 1, vertical: 1 },
+        }));
+
+        // Browsers allow sound only after a click; until then the piece goes on silently.
+        // The music goes on while the reader explores; only pausing at the keyboard pauses it.
+        const atKeyboard = () => STOPS[at].song && !exploring;
+        const sound = () => {
+          if (musicOn && (playing || !atKeyboard())) audio.resume();
+          else audio.suspend();
+          volume.gain.setTargetAtTime(atKeyboard() ? 2 : 1, audio.currentTime, 0.3); // the recordings are quiet
+        };
+
+        let heard = 0; // seconds into the piece, its repeats included
+        let origin = null; // the audio clock's time at the start of the piece, while it sounds
+        let queued = 0; // how many notes have been handed over
+        const dueAt = (index) =>
+          PIECE[index % PIECE.length].at + Math.floor(index / PIECE.length) * PIECE_SECONDS;
+        const playMusic = (step) => {
+          if (!playing && atKeyboard()) return;
+          if (!musicOn || audio.state !== 'running') {
+            origin = null;
+            heard += step;
+            return;
+          }
+          if (origin === null) {
+            origin = audio.currentTime - heard;
+            queued = Math.floor(heard / PIECE_SECONDS) * PIECE.length;
+          }
+          heard = audio.currentTime - origin;
+          for (; dueAt(queued) < heard + LOOKAHEAD; queued++) {
+            if (dueAt(queued) < heard) continue; // too late to sound
+            const { notes, length, loudness } = PIECE[queued % PIECE.length];
+            for (const midi of notes) strike(midi, origin + dueAt(queued), length, loudness);
+          }
+        };
+
+        const setPlaying = (on) => {
+          playing = on;
+          sound();
+          if (on) $('tip').hidden = true;
+          $('play').textContent = on ? 'Pause' : 'Resume tour';
+        };
+
+        const highlight = (id, keepsCortex) => {
+          if (model.settings.focused) model.setFocused(false);
+          model.select(id);
+          if (id) model.setFocused(true, { keepsCortex });
+        };
+
+        // Light the first `count` of a stop's roles; null gives the brain its own colours back.
+        let lit = 0;
+        const paint = (stop, count = stop?.roles?.length ?? 0) => {
+          lit = count;
+          const roles = (stop?.roles ?? []).slice(0, count).map((role) => ROLES[role]);
+          model.setPaint(stop?.roles
+            ? { id: `function:tour-${at}-${count}`, colors: new Map(roles.flatMap(({ ids, color }) => ids.map((id) => [id, color]))) }
+            : null);
+        };
+
+        // The song keeps every role faintly lit and the one its latest note reached at full colour.
+        const TISSUE = [150, 128, 118];
+        const paintNote = (count) => {
+          lit = count;
+          const now = (count - 1) % STOPS[at].roles.length;
+          const colors = new Map(STOPS[at].roles.flatMap((role, index) => {
+            const { color, ids } = ROLES[role];
+            const shown = count && index === now ? color : color.map((value, i) => value * 0.3 + TISSUE[i] * 0.7);
+            return ids.map((id) => [id, shown]);
+          }));
+          model.setPaint({ id: `function:tour-song-${count}`, colors });
+        };
+
+        // The keys and the brain follow the music from wherever it has got to.
+        const followSong = () => {
+          const now = heard % PIECE_SECONDS;
+          press(now);
+          const reached = MELODY.filter(({ at: due }) => due <= now).length;
+          if (reached !== lit) paintNote(reached);
+        };
+
+        // One note after another drives the visual cortex.
+        let seen = null;
+        const look = () => {
+          const index = Math.floor(Math.max(0, elapsed - SETTLE) / NOTE_SECONDS);
+          if (index === seen || !NOTES[index]) return;
+          seen = index;
+          const [x, y] = NOTES[index];
+          engine.visualField.show({ dot: { x, y, radius: 1 } });
+          notes.forEach((note, i) => note.setAttribute('style', i === index ? 'fill: #dc2626; color: #dc2626' : 'fill: #222; color: #222'));
+        };
+
+        // A number stands on each landmark the route has reached.
+        const mark = () => {
+          const stop = STOPS[at];
+          const reached = stop.route && !exploring ? stop.roles.slice(0, lit).map((role) => ROLES[role]) : [];
+          const points = camera.project(reached.map(({ ids }) => model.anchorOf(ids[0])));
+          $('marks').replaceChildren(...reached.flatMap(({ color }, index) => {
+            const point = points[index];
+            if (!point) return [];
+            const label = document.createElement('b');
+            label.textContent = index + 1;
+            label.style.cssText = `left: ${point.x}px; top: ${point.y - 22}px; background: rgb(${color})`;
+            return [label];
+          }));
+        };
+
+        // The cut goes to where the stop's time puts it, one built position after another.
+        let cutting = false;
+        const slice = async () => {
+          const { sections } = engine;
+          if (cutting || sections.state.mode !== 'coronal') return;
+          cutting = true;
+          const [back, front] = sections.anatomyRange;
+          const done = Math.min(1, Math.max(0, elapsed - SETTLE) / (SLICE_SECONDS - 2 * SETTLE));
+          try {
+            await sections.setOffsetReady(front - 4 - (front - back - 24) * done);
+          } finally {
+            cutting = false;
+          }
+        };
+
+        const dress = async (stop) => {
+          seen = null;
+          if (!stop?.field) engine.visualField.show(null);
+          model.setInternalVisible(!stop?.field);
+          model.ghostAround(stop?.route ? [] : null);
+          if (stop?.song) paintNote(0);
+          else paint(stop, stop?.build ? 0 : undefined);
+          model.setCortexOpacity(stop?.clear || stop?.route ? 0.16 : 1);
+          engine.tracts.clearLandmarkTract();
+          if (stop?.slice && engine.sections.state.mode === 'off') engine.sections.setCrosshair([0, 65, 0]); // start at the forehead
+          if (stop?.field) look();
+          engine.sections.setMode(stop?.slice ? 'coronal' : 'off').catch(console.error);
+          engine.bodyMap.show(stop?.hand ? 'hand' : null).catch(console.error);
+          if (stop?.tract) await engine.tracts.showLandmarkTract(stop.tract);
+        };
+
+        const section = (title, ...content) => {
+          const heading = document.createElement('h2');
+          heading.textContent = title;
+          const body = document.createElement('p');
+          body.append(...content);
+          $('more').append(heading, body);
+        };
+
+        // What the atlas publishes about a clicked region.
+        const explore = (id) => {
+          exploring = true;
+          setPlaying(false);
+          const region = model.regions.get(id);
+          const label = labelOf(region);
+          const definition = definitionOf(id);
+          // On the slice stop the cut stays: white matter exists only there.
+          const { slice: cut, field } = STOPS[at];
+          dress({ slice: cut });
+          $('name').style.color = '';
+          $('keys').hidden = true;
+          $('field').toggleAttribute('hidden', true);
+          highlight(id, cut || region.kind === 'cortex');
+          $('where').textContent = `You clicked · ${region.hemisphere} · ${label.group}`;
+          $('name').textContent = label.name;
+          $('text').textContent = definition
+            ? fullText(definition, 'en')
+            : 'The atlas has no written description of this region.';
+          $('more').replaceChildren();
+          $('scroll').scrollTop = 0;
+          const functions = scoredRegion(model.domains, region) ? functionsAt(model.domains, id) : [];
+          if (functions.length) {
+            section('Functions studies link to it', functions.slice(0, 6).map((f) => domainName(f)).join(', '));
+          }
+          const deficits = [...new Set(clinical.forRegion(id).map((a) => a.deficit))];
+          if (deficits.length) {
+            section('Problems reported after damage here',
+              deficits.slice(0, 6).map((d) => clinical.get(d).name.en).join(', '));
+          }
+          const link = (text, href) =>
+            Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener' });
+          if (definition) section('Sources', ...definition.sources.map((s) => link(s.label, s.href)));
+          section('Go deeper', link('Open this region in the full atlas',
+            `${import.meta.env.PROD ? 'https://planumatlas.com' : ''}/#anatomy=cdmd&atlas=destrieux&detail=learning&region=${id}&lang=en${cut ? `&view=anterior&cut=coronal&pos=${engine.sections.offset.toFixed(1)}` : ''}`));
+          $('more').hidden = false;
+          // The opened-up brain has closed: the close view no longer fits it.
+          if (field) camera.applyView('posterior');
+          else camera.refitDock();
+        };
+
+        const show = (index) => {
+          at = (index + STOPS.length) % STOPS.length;
+          elapsed = 0;
+          const stop = STOPS[at];
+          $('keys').hidden = !stop.song;
+          $('field').toggleAttribute('hidden', !stop.field);
+          press(-1);
+          exploring = false;
+          setPlaying(true);
+          highlight(null);
+          model.setExploded(Boolean(stop.apart));
+          if (stop.id) highlight(stop.id, !stop.deep);
+          dress(stop).catch(console.error);
+          $('name').style.color = stop.hand ? `rgb(${HAND})` : stop.roles && !stop.build && !stop.song ? `rgb(${ROLES[stop.roles[0]].color})` : '';
+          $('more').hidden = true;
+          $('where').textContent = `Stop ${at + 1} of ${STOPS.length}`;
+          $('name').textContent = stop.name;
+          $('text').textContent = stop.text;
+          const centre = stop.field && ['left', 'right'].map((side) => engine.visualField.centralRegion(side));
+          if (!centre || !camera.frameLandmark(centre, stop.view, 30)) camera.applyView(stop.view);
+        };
+
+        const frame = (now) => {
+          // The song keeps real time through slow frames; the other stops may lag instead of jumping.
+          const step = Math.min((now - last) / 1000, STOPS[at].song ? 1 : 0.1);
+          last = now;
+          playMusic(step);
+          if (playing) {
+            const stop = STOPS[at];
+            const every = stop.route ? ROUTE_SECONDS : BUILD_SECONDS;
+            const length = stop.route ? SETTLE + stop.roles.length * every : stop.field ? SETTLE + NOTES.length * NOTE_SECONDS : stop.song ? PIECE_SECONDS : stop.slice ? SLICE_SECONDS : stop.spin ? SPIN_SECONDS : SECONDS;
+            // The first cut has to load before it can move.
+            if (!stop.slice || engine.sections.state.mode === 'coronal') elapsed += step;
+            if (stop.slice) slice().catch(console.error);
+            if (stop.song) followSong();
+            if (stop.build && lit < stop.roles.length && elapsed > SETTLE + lit * every) {
+              paint(stop, lit + 1);
+              if (stop.route) $('text').textContent = ROLES[stop.roles[lit - 1]].text;
+            }
+            if (stop.field) look();
+            const moving = length - SETTLE;
+            if (elapsed > SETTLE && !stop.field) {
+              const turn = stop.spin
+                ? (2 * Math.PI * step) / moving
+                : 0.5 * Math.cos((2 * Math.PI * (elapsed - SETTLE)) / moving) * ((2 * Math.PI * step) / moving);
+              camera.orbitBy({ azimuth: turn });
+            }
+            $('fill').style.width = `${Math.min(100, ((stop.song ? heard % PIECE_SECONDS : elapsed) / length) * 100)}%`;
+            // The song repeats until the reader moves on.
+            if (elapsed >= length && !stop.song) show(at + 1);
+          }
+          mark();
+          requestAnimationFrame(frame);
+        };
+
+        $('prev').onclick = () => show(at - 1);
+        $('next').onclick = () => show(at + 1);
+        $('ode').onclick = () => show(STOPS.findIndex(({ song }) => song));
+        const showMusic = () => {
+          $('music').textContent = `Music: ${musicOn ? 'on' : 'off'}`;
+          $('music').setAttribute('aria-pressed', musicOn);
+        };
+        $('music').onclick = () => {
+          musicOn = !musicOn;
+          hush();
+          origin = null;
+          sound();
+          showMusic();
+        };
+        showMusic();
+        for (const type of ['click', 'keydown']) addEventListener(type, sound);
+        // After a clicked region the stop starts again; otherwise the tour goes on from where it was.
+        $('play').onclick = () => (exploring ? show(at) : setPlaying(!playing));
+        for (const type of ['pointerdown', 'wheel', 'keydown']) {
+          $('stage').addEventListener(type, () => setPlaying(false), { capture: true, passive: true });
+        }
+        engine.on('hover', ({ region, position }) => {
+          $('tip').hidden = playing || !region;
+          if ($('tip').hidden) return;
+          $('tip').textContent = `${labelOf(region).name}${region.hemisphere === 'midline' ? '' : ` (${region.hemisphere})`}`;
+          const half = $('tip').offsetWidth / 2 + 8;
+          $('tip').style.left = `${Math.min(innerWidth - half, Math.max(half, position.x))}px`;
+          $('tip').style.top = `${Math.max(50, position.y)}px`;
+        });
+        engine.on('pick', ({ id }) => id && explore(id));
+        addEventListener('hashchange', () => {
+          choose();
+          hush();
+          origin = null;
+          heard = 0;
+          show(0);
+        });
+        show(0);
+        requestAnimationFrame(frame);
+      } catch (error) {
+        $('name').textContent = 'The brain did not load';
+        $('text').textContent = String(error);
+        throw error;
+      }
+    </script>
+  </body>
+</html>

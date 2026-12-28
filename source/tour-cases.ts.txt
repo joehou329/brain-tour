@@ -1,0 +1,177 @@
+// The cases of tour.html's detective game: a symptom, and the places where damage has been linked to it.
+// `findings` names the records of data/neuropsychology.yaml that the answers and sources come from.
+
+export interface Case {
+  title: string;
+  story: string;
+  clues: readonly string[];
+  /** Any one of these is right; all light up once the case is solved. */
+  answers: readonly string[];
+  /** `solves`: close enough to close the case, where the answers are too hidden to click. */
+  near?: { ids: readonly string[]; text: string; solves?: boolean };
+  /** The answers lie under the cortex, which turns see-through to show them. */
+  under?: boolean;
+  /** The side that shows the answers. */
+  view: 'left' | 'right' | 'posterior';
+  explanation: string;
+  limits: string;
+  findings: readonly string[];
+  sources: readonly { label: string; doi: string }[];
+}
+
+const cortex = (side: 'left' | 'right', ...labels: number[]) =>
+  labels.map((label) => `destrieux:${side}:${label}`);
+const lobules = (...names: string[]) =>
+  names.flatMap((name) => [`learning:${name}-left`, `learning:${name}-right`]);
+
+export const CASES: readonly Case[] = [
+  {
+    title: 'The weak right hand',
+    story:
+      'A woman wakes up and cannot grip her cup with her right hand. She speaks and walks as usual.',
+    clues: [
+      'Her hand and arm are not injured. The problem is in the brain.',
+      'Each side of the brain mainly controls the opposite side of the body.',
+    ],
+    answers: cortex('left', 29, 28),
+    near: {
+      ids: cortex('left', 46),
+      text: 'Very close. This groove runs between two strips, one for movement and one for touch. Try either strip.',
+    },
+    view: 'left',
+    explanation:
+      'The strip in front, the precentral gyrus, sends commands to the muscles; its left side mainly moves the right hand. A small stroke in its hand area can weaken the hand alone. In a few reported people, damage to the touch strip just behind it did so too, with loss of feeling.',
+    limits:
+      'These studies describe small groups chosen because of their weak hand. The touch strip rests on only a few people.',
+    findings: ['hand-paresis-precentral', 'hand-paresis-postcentral'],
+    sources: [
+      { label: 'Peters et al., 2009', doi: '10.1007/s00415-009-5104-8' },
+      { label: 'Finkelsteyn et al., 2019', doi: '10.1016/j.jocn.2019.03.025' },
+    ],
+  },
+  {
+    title: 'Strong but unsteady',
+    story:
+      'A man sways when he walks and overshoots when he reaches for a door handle. His arms and legs are as strong as before.',
+    clues: [
+      'His muscles get the order to move. What is missing is fine adjustment.',
+      'Look low, at the back of the head.',
+    ],
+    answers: [...lobules('lobules-i-iv', 'lobule-v', 'lobule-vi'), 'learning:vermis-vi'],
+    near: {
+      ids: [
+        ...lobules(
+          'crus-i',
+          'crus-ii',
+          'lobule-viib',
+          'lobule-viiia',
+          'lobule-viiib',
+          'lobule-ix',
+          'lobule-x',
+        ),
+        'learning:vermis-vii',
+        'learning:vermis-viii',
+        'learning:vermis-ix',
+        'learning:vermis-x',
+      ],
+      text: 'Case solved: it is the cerebellum. You clicked a lower part; the link is strongest higher up, under the brain.',
+      solves: true,
+    },
+    under: true,
+    view: 'posterior',
+    explanation:
+      'The cerebellum adjusts movement as it happens. After strokes here, unsteady walking and inaccurate reaching were linked most to its upper part, lit here. The nuclei deep inside it matter too.',
+    limits:
+      'The main result comes from 21 adults tested within two months of a stroke. Fewer links remained in those tested later.',
+    findings: ['ataxia-cortex'],
+    sources: [
+      { label: 'Schoch et al., 2006', doi: '10.1016/j.neuroimage.2005.09.018' },
+      { label: 'Stoodley et al., 2016', doi: '10.1016/j.nicl.2016.10.013' },
+    ],
+  },
+  {
+    title: 'The missing left half',
+    story:
+      'A man keeps bumping into things on his left. Whichever eye he covers, the left half of what he sees is gone.',
+    clues: [
+      'Both eyes are healthy. The picture is lost further along.',
+      'What lies to your left is seen by the right side of the brain, at the very back.',
+    ],
+    answers: cortex('right', 45, 43),
+    near: {
+      ids: cortex('right', 11, 22),
+      text: 'Very close. This area also handles vision. Try the very tip at the back.',
+    },
+    view: 'posterior',
+    explanation:
+      'The first visual area lies at the back of the brain, mostly folded into a groove on the inner face. The right one receives the left half of the view from both eyes, so damage there removes the same half in each eye.',
+    limits:
+      'The same loss can follow damage anywhere along the path from behind the eyes to here. Its shape alone does not show where.',
+    findings: ['hemianopia-occipital'],
+    sources: [
+      { label: 'Kedar et al., 2006', doi: '10.1016/j.jaapos.2006.01.181' },
+      { label: 'Zhang et al., 2006', doi: '10.1212/01.wnl.0000203913.12088.93' },
+    ],
+  },
+  {
+    title: 'Heard, but not understood',
+    story:
+      'After a stroke, a woman hears every word. Yet when someone says a sentence, she often points to the wrong picture.',
+    clues: [
+      'Her hearing test is normal. The trouble is with meaning.',
+      'In most people language depends mainly on the left side. Look below the hearing area.',
+    ],
+    answers: cortex('left', 38),
+    near: {
+      ids: cortex('left', 25, 34, 74),
+      text: 'Close. Damage around here has also been linked to understanding sentences. The place in this case is right next door.',
+    },
+    view: 'left',
+    explanation:
+      'Hearing a sentence and understanding it are different jobs. People with damage to the left middle temporal gyrus did worse at matching spoken sentences to pictures.',
+    limits:
+      'Understanding language uses a wide network. Other temporal and nearby areas were linked to it as well.',
+    findings: ['aphasia-comprehension'],
+    sources: [
+      { label: 'Dronkers et al., 2004', doi: '10.1016/j.cognition.2003.11.002' },
+      { label: 'Biondo et al., 2024', doi: '10.1093/braincomms/fcae379' },
+    ],
+  },
+  {
+    title: 'Half a plate of food',
+    story:
+      'A man eats only the right half of his dinner and says he has finished. When someone points to the left half, he can see it.',
+    clues: [
+      'This is not the case of the missing left half. He can see the left; he does not notice it.',
+      'Attention to the left depends mostly on the right side of the brain. Several places count.',
+    ],
+    answers: cortex('right', 25, 26, 15, 34, 38, 29, 28, 4),
+    view: 'right',
+    explanation:
+      'This is spatial neglect. Seeing and noticing are different: in the earlier case the picture was lost, while here attention does not go to it. No single spot is responsible. Studies link it to all the lit places on the right side.',
+    limits:
+      'The studies used different tests and do not fully agree. Damage to deeper structures and connections matters too.',
+    findings: [
+      'neglect-perceptual',
+      'neglect-exploratory',
+      'neglect-egocentric',
+      'neglect-allocentric',
+    ],
+    sources: [
+      { label: 'Verdon et al., 2010', doi: '10.1093/brain/awp305' },
+      { label: 'Chechlacz et al., 2012', doi: '10.3389/fnhum.2012.00230' },
+      { label: 'Moore et al., 2023', doi: '10.1007/s00429-023-02702-2' },
+    ],
+  },
+];
+
+export type Verdict = 'right' | 'other-side' | 'near' | 'elsewhere';
+
+const mirrored = (id: string) =>
+  id.replace(/left|right/, (side) => (side === 'left' ? 'right' : 'left'));
+
+export function judge({ answers, near }: Case, id: string): Verdict {
+  if (answers.includes(id)) return 'right';
+  if (answers.includes(mirrored(id))) return 'other-side';
+  return near?.ids.includes(id) ? 'near' : 'elsewhere';
+}

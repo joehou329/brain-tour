@@ -25,6 +25,42 @@ const beside: Plugin = {
   },
 };
 
+// The site's own head start first asks which brain to show. The tours always show one, so its files
+// start with the page, all at once.
+const headStart = (plugin: Plugin): Plugin => {
+  const { handler } = plugin.transformIndexHtml as { handler: () => { children: string }[] };
+  return {
+    ...plugin,
+    transformIndexHtml: {
+      order: 'pre',
+      handler: () => {
+        const versions = /var versions = (\{.*?\});/.exec(handler()[0]!.children)![1]!;
+        const files = [
+          'manifest.json',
+          'cortex-destrieux.glb',
+          'cortex-surface.glb',
+          'learning.glb',
+        ];
+        const pinned = files.map((file) => [
+          `/models/cdmd/${file}`,
+          JSON.parse(versions)[`models/cdmd/${file}`],
+        ]);
+        return [
+          {
+            tag: 'script',
+            injectTo: 'head',
+            children: `window.__planumAssets = {};
+for (const [path, version] of ${JSON.stringify(pinned)}) {
+  const url = new URL(path, location.origin).href;
+  window.__planumAssets[url] = fetch(url + '?v=' + version, { cache: 'no-cache', priority: 'high' });
+}`,
+          },
+        ];
+      },
+    },
+  };
+};
+
 const config = mergeConfig(site, {
   base: './',
   build: { rolldownOptions: { input: resolve(import.meta.dirname, 'tour.html') } },
@@ -33,9 +69,6 @@ config.plugins = config.plugins
   .flat()
   // The policy is for the site's own address; brainchop reads scans, which the tours never open.
   .filter(({ name }: Plugin) => !['content-security-policy', 'brainchop-glue'].includes(name))
-  // The head start on downloads is written for the site's root.
-  .map((plugin: Plugin) =>
-    plugin.name === 'published-files' ? { ...plugin, transformIndexHtml: undefined } : plugin,
-  );
+  .map((plugin: Plugin) => (plugin.name === 'published-files' ? headStart(plugin) : plugin));
 config.plugins.push(beside);
 export default config;

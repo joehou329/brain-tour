@@ -1,0 +1,147 @@
+diff --git a/web/src/lib/engine/adapters.ts b/web/src/lib/engine/adapters.ts
+index 68cbe87..867f4f8 100644
+--- a/web/src/lib/engine/adapters.ts
++++ b/web/src/lib/engine/adapters.ts
+@@ -118,7 +118,7 @@ export function createEngineModel(
+     setHemisphere: (hemisphere) => atlas.setHemisphere(hemisphere),
+     setCortexVisible: (visible) => atlas.setCortexVisible(visible),
+     setCortexOpacity: (opacity) => atlas.setCortexOpacity(opacity),
+-    setExploded: (exploded) => atlas.setExploded(exploded),
++    setExploded: (exploded, reach) => atlas.setExploded(exploded, reach),
+     setInternalVisible: (visible) => atlas.setInternalVisible(visible),
+     setSpinalCordVisible: (visible, onProgress) => atlas.setSpinalCordVisible(visible, onProgress),
+     setSurfaceColor: (mode) => atlas.setSurfaceColor(mode),
+diff --git a/web/src/lib/engine/api.ts b/web/src/lib/engine/api.ts
+index 4ceb61a..623d422 100644
+--- a/web/src/lib/engine/api.ts
++++ b/web/src/lib/engine/api.ts
+@@ -245,9 +245,10 @@ export interface EngineModel {
+   setCortexOpacity(opacity: number): void;
+   /**
+    * Pull the structures apart, each whole, or put them back; animated unless motion is reduced.
++   * `reach` is the share of the way they go, above 0 and up to 1, the whole way when left out.
+    * Throws while a cut or the visual-field map is open; opening either puts the brain back at once.
+    */
+-  setExploded(exploded: boolean): void;
++  setExploded(exploded: boolean, reach?: number): void;
+   setInternalVisible(visible: boolean): void;
+   /** Downloads the cord on first showing. */
+   setSpinalCordVisible(visible: boolean, onProgress?: OnProgress): Promise<void>;
+@@ -514,8 +515,11 @@ export interface EngineCamera {
+   /** Where points in RAS millimetres fall on the canvas as the camera stands; null for one behind it. */
+   project(points: readonly Vec3[]): (ScreenPoint | null)[];
+ 
+-  /** One arrow key's turn, applied at once; releases the held view (decision 22). */
+-  orbitBy(turn: OrbitTurn): void;
++  /**
++   * One arrow key's turn, applied at once; releases the held view (decision 22). `passing` is one frame
++   * of a long turn: it leaves out measuring the zoom, which reads every framed vertex.
++   */
++  orbitBy(turn: OrbitTurn, passing?: boolean): void;
+   /** One Shift+arrow pan, applied at once and kept within what is drawn; releases the held view. */
+   panBy(pan: OrbitPan): void;
+   /** One keyboard zoom step: a factor on the distance, about the surface in the middle of the view. */
+diff --git a/web/src/lib/engine/framing.ts b/web/src/lib/engine/framing.ts
+index 01c5dd8..73f4e70 100644
+--- a/web/src/lib/engine/framing.ts
++++ b/web/src/lib/engine/framing.ts
+@@ -985,11 +985,11 @@ export function createFraming({
+       });
+     },
+ 
+-    orbitBy(turn: OrbitTurn) {
++    orbitBy(turn: OrbitTurn, passing = false) {
+       linked = false;
+       held.release();
+       turnFromKeyboard(controls, turn);
+-      rememberZoom();
++      if (!passing) rememberZoom();
+     },
+     panBy(pan: OrbitPan) {
+       linked = false;
+diff --git a/web/src/lib/engine/model/brain-atlas.ts b/web/src/lib/engine/model/brain-atlas.ts
+index 80e9472..2f271d3 100644
+--- a/web/src/lib/engine/model/brain-atlas.ts
++++ b/web/src/lib/engine/model/brain-atlas.ts
+@@ -760,7 +760,7 @@ export class BrainAtlas extends EventTarget {
+    * reduced motion. A change of mind turns the pieces where they are. Throws while a cut or the
+    * visual-field map shows the anatomy where it lies.
+    */
+-  setExploded(exploded: boolean): void {
++  setExploded(exploded: boolean, reach?: number): void {
+     if (typeof exploded !== 'boolean') throw new TypeError('The exploded view must be boolean.');
+     if (exploded && this.cutActive) {
+       throw new Error('A cut shows the anatomy where it lies; close it before exploding.');
+@@ -768,7 +768,7 @@ export class BrainAtlas extends EventTarget {
+     if (exploded && this.placement.medialPair) {
+       throw new Error('The visual-field map pairs the hemispheres; close it before exploding.');
+     }
+-    this.placement.explode(exploded);
++    this.placement.explode(exploded, reach);
+     this.update();
+   }
+ 
+diff --git a/web/src/lib/engine/model/explode.test.ts b/web/src/lib/engine/model/explode.test.ts
+index 2acd6bd..f34a438 100644
+--- a/web/src/lib/engine/model/explode.test.ts
++++ b/web/src/lib/engine/model/explode.test.ts
+@@ -642,3 +642,13 @@ test('a cord loaded while exploded retains its connection to the brainstem', asy
+     }
+   }
+ });
++
++test('pulled part of the way, each piece rests at that share of its full shift', () => {
++  explodeNow();
++  const full = new Map(meshes(ATLAS).map((mesh) => [mesh, drawnShift(mesh)]));
++  model.setExploded(true, 0.4);
++  model.stepExplode(Number.MAX_SAFE_INTEGER);
++  for (const [mesh, shift] of full) {
++    close(drawnShift(mesh), shift.clone().multiplyScalar(0.4), 'it stops at the share');
++  }
++});
+diff --git a/web/src/lib/engine/model/placement.ts b/web/src/lib/engine/model/placement.ts
+index 7e4a7f0..48d7dc1 100644
+--- a/web/src/lib/engine/model/placement.ts
++++ b/web/src/lib/engine/model/placement.ts
+@@ -51,7 +51,9 @@ export interface PlacementSource {
+ export class Placement {
+   /** Whether the anatomy is pulled apart, or on its way there. */
+   exploded = false;
+-  /** How far apart the anatomy is drawn now: 0 assembled, 1 exploded. */
++  /** How far apart an exploded view is pulled: 1 the whole way. */
++  private reach = 1;
++  /** How far apart the anatomy is drawn now: 0 assembled, 1 pulled the whole way. */
+   private shown = 0;
+   private motion: ExplodeMotion | null = null;
+   private shiftCache: { key: string; shifts: Map<Mesh, Vector3> } | null = null;
+@@ -82,13 +84,14 @@ export class Placement {
+ 
+   /**
+    * Pull the anatomy apart, or put it back together, on the camera's spring; with the next frame under
+-   * reduced motion. A change of mind turns the pieces where they are.
++   * reduced motion. A change of mind turns the pieces where they are. `reach` is the share of the way.
+    */
+-  explode(exploded: boolean): void {
++  explode(exploded: boolean, reach = 1): void {
+     this.exploded = exploded;
++    this.reach = reach;
+     // Laid out before the move starts: measured after, its time would be taken off the way.
+     if (exploded) this.shifts();
+-    this.move(exploded ? 1 : 0);
++    this.move(exploded ? reach : 0);
+   }
+ 
+   /** Move the explode on to `now`, a frame's `performance.now()`; true when the anatomy moved. */
+@@ -137,9 +140,9 @@ export class Placement {
+     anatomicalMatrixWorld(mesh, target);
+     const shift = this.exploded ? this.shifts().get(mesh) : undefined;
+     if (shift) {
+-      target.elements[12] += shift.x;
+-      target.elements[13] += shift.y;
+-      target.elements[14] += shift.z;
++      target.elements[12] += shift.x * this.reach;
++      target.elements[13] += shift.y * this.reach;
++      target.elements[14] += shift.z * this.reach;
+     }
+     return target;
+   }

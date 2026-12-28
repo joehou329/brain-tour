@@ -61,9 +61,9 @@
         font-size: 12px; line-height: 1.2; text-align: center; background: #2a3138e6; border: 1px solid #48525c; border-radius: 8px; }
       #pull { writing-mode: vertical-lr; direction: rtl; width: 32px; height: clamp(110px, 20vh, 190px); margin: 0; accent-color: #7fd6c8; cursor: pointer; touch-action: none; }
       body.detective #pull { accent-color: #f0b429; }
-      @media (max-width: 700px) {
-        /* Upright, it would cover the brain: here it lies along the top. */
-        #apart { left: 14px; top: 44px; display: flex; flex-direction: row-reverse; align-items: center; width: auto; padding: 2px 12px; }
+      @media (max-width: 700px), (max-height: 500px) {
+        /* Beside the brain there is no room: here it lies in the card, clear of the brain at any zoom. */
+        #apart { position: static; display: flex; flex-direction: row-reverse; align-items: center; width: auto; padding: 0; background: none; border: 0; font-size: 14px; }
         #pull { writing-mode: horizontal-tb; direction: ltr; flex: 1; min-width: 0; height: 32px; }
       }
       #apart[hidden] { display: none; }
@@ -95,7 +95,7 @@
       .game { display: none; }
       body.detective .game { display: revert; }
       body.detective :is(.mouse, .touch) { display: none; }
-      @media (max-width: 600px) {
+      @media (max-width: 600px), (max-height: 500px) {
         #card { padding: 12px 14px; }
         #tours a { display: inline-block; padding-block: 6px; }
         h1 { font-size: 21px; margin-block: 2px 4px; }
@@ -105,8 +105,15 @@
         #keys { height: 60px; margin-bottom: 8px; }
         #field { width: 240px; height: 90px; margin-bottom: 8px; }
         #bar { margin-bottom: 8px; }
-        #controls { flex-wrap: wrap; gap: 8px; }
-        #controls button { flex: 1 0 28%; font-size: 15px; min-height: 44px; padding: 6px; }
+        #controls { gap: 6px; }
+        #controls button { flex: 1 1 auto; font-size: 13px; line-height: 1.2; min-height: 44px; padding: 4px; }
+      }
+      @media (max-height: 500px) and (orientation: landscape) {
+        /* A phone on its side: the brain on the left, the words on the right. */
+        #card { left: 50%; top: 0; overflow-y: auto; }
+        #scroll { max-height: none; }
+        #controls { position: sticky; bottom: -12px; padding-block: 6px 12px; background: #14181c; }
+        body.detective #controls { background: #1b1610; }
       }
     </style>
   </head>
@@ -114,7 +121,6 @@
     <div id="stage"></div>
     <div id="marks"></div>
     <div id="tip" hidden></div>
-    <label id="apart" hidden>Pull apart<input id="pull" type="range" min="0" max="1" step="0.01" value="0" />Together</label>
     <div id="curtain" aria-hidden="true" hidden><small></small><strong></strong></div>
     <dialog id="cover" aria-labelledby="cover-title">
       <p class="stamp">Case files</p>
@@ -130,6 +136,7 @@
       <p class="small">Teaching cases, not real patients. Do not use them to judge anyone’s health.</p>
     </dialog>
     <div id="card">
+      <label id="apart" hidden>Pull apart<input id="pull" type="range" min="0" max="1" step="0.01" value="0" />Together</label>
       <div id="tours"><a href="#brain">Brain tour</a><a href="#piano">Playing the piano</a><a href="#detective">Brain detective</a></div>
       <div id="where">Getting ready</div>
       <h1 id="name">Loading the brain…</h1>
@@ -490,8 +497,9 @@
         });
         const { model, camera } = engine;
         const clinical = await loadClinicalCatalog(model.manifest, model.domains.units);
+        const sideways = matchMedia('(max-height: 500px) and (orientation: landscape)');
         camera.setFramingSource(() => ({
-          inset: { bottom: $('card').offsetHeight },
+          inset: sideways.matches ? { right: $('card').offsetWidth } : { bottom: $('card').offsetHeight },
           scale: { horizontal: 1, vertical: 1 },
         }));
 
@@ -603,7 +611,7 @@
           if (Math.abs(left.x - right.x) > 160) return [label('Left side', left.x, left.y), label('Right side', right.x, right.y)];
           const size = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
           const nearer = size(left, leftAhead) > size(right, rightAhead) ? 'left' : 'right';
-          return [label(`You are looking at the ${nearer} side`, innerWidth / 2, 24)];
+          return [label(`You are looking at the ${nearer} side`, innerWidth / (sideways.matches ? 4 : 2), 24)];
         };
 
         // A number stands on each landmark the route has reached.
